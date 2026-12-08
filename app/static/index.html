@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskFlow Analytics</title>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mute:#667085;--line:#e3e7ed;--acc:#2457d6}
+@media(prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b212a;--ink:#e8ecf2;--mute:#9aa4b2;--line:#2a323d;--acc:#6b93f5}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:960px;margin:0 auto;padding:24px 16px}h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 20px}.live{color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.stat,.col{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.stat b{display:block;font-size:24px}.stat span{color:var(--mute);font-size:13px}
+form{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+input,select,button{font:inherit;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input{flex:1;min-width:180px}button{background:var(--acc);color:#fff;border-color:var(--acc);cursor:pointer}
+button.ghost{background:none;color:var(--mute);border-color:var(--line);padding:2px 8px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.col h2{font-size:15px;margin:0 0 10px}.task{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:8px}
+.task small{color:var(--mute)}.row{display:flex;gap:6px;margin-top:6px}.empty{color:var(--mute)}
+</style></head><body><main>
+<h1>TaskFlow Analytics</h1><p class="sub">Updates for everyone instantly. <span class="live" id="conn">Connecting…</span></p>
+<div class="stats" id="stats"></div>
+<form id="f"><input id="title" placeholder="New task title" required>
+<select id="prio"><option>low</option><option selected>medium</option><option>high</option></select>
+<button>Add task</button></form>
+<div class="board" id="board"></div></main>
+<script>
+const S=["todo","in_progress","done"],L={todo:"To do",in_progress:"In progress",done:"Done"};
+const api=(m,u,b)=>fetch(u,{method:m,headers:{"Content-Type":"application/json"},body:b&&JSON.stringify(b)});
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function render({tasks,analytics:a}){
+ const st=document.getElementById("stats");st.replaceChildren();
+ [["Total",a.total],["Completion",a.completion_rate+"%"],["High priority",a.by_priority.high],
+  ["Avg time to done",a.avg_completion_seconds==null?"–":a.avg_completion_seconds+"s"]].forEach(([k,v])=>{
+  const d=el("div","stat");d.append(el("b",0,v),el("span",0,k));st.append(d)});
+ const b=document.getElementById("board");b.replaceChildren();
+ S.forEach((s,i)=>{const c=el("div","col");c.append(el("h2",0,`${L[s]} (${a.by_status[s]})`));
+  const list=tasks.filter(t=>t.status===s);if(!list.length)c.append(el("p","empty","No tasks here."));
+  list.forEach(t=>{const d=el("div","task");d.append(el("div",0,t.title),el("small",0,t.priority+" priority"));
+   const r=el("div","row");
+   if(i>0){const x=el("button","ghost","Back");x.onclick=()=>api("PATCH","/api/tasks/"+t.id,{status:S[i-1]});r.append(x)}
+   if(i<2){const x=el("button","ghost",i?"Mark done":"Start");x.onclick=()=>api("PATCH","/api/tasks/"+t.id,{status:S[i+1]});r.append(x)}
+   const x=el("button","ghost","Delete");x.onclick=()=>api("DELETE","/api/tasks/"+t.id);r.append(x);
+   d.append(r);c.append(d)});b.append(c)});}
+const sock=io(),conn=document.getElementById("conn");
+sock.on("connect",()=>conn.textContent="Live");sock.on("disconnect",()=>conn.textContent="Reconnecting…");
+sock.on("tasks_changed",render);
+document.getElementById("f").onsubmit=async e=>{e.preventDefault();const t=document.getElementById("title");
+ await api("POST","/api/tasks",{title:t.value,priority:document.getElementById("prio").value});t.value=""};
+</script></body></html>
