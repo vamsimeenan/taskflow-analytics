@@ -4,6 +4,9 @@ Real-time task management with live analytics. Flask REST API + WebSockets (Flas
 every create, move or delete is pushed instantly to all open dashboards, together with
 updated analytics (completion rate, tasks by status and priority, average time to done).
 
+## Screenshot
+![Dashboard](docs/dashboard.png)
+
 ## Features
 - REST API for tasks (`/api/tasks`) and analytics (`/api/analytics`)
 - Live kanban dashboard at `/` that updates across browsers without refreshing
